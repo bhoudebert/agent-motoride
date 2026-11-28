@@ -31,7 +31,7 @@ import { type CalculateTripInput, computeTrip, overviewWhenSplit, type TripCompu
 import { getDaylight, getWeather, utcOffsetSecondsOn } from "./weather.ts";
 
 // Bump when the shape of cached tool results changes, so stale entries are ignored.
-const CACHE_VERSION = 5;
+const CACHE_VERSION = 6;
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 // Roads rarely change; routes can (closures, map edits); forecasts move by the hour.
@@ -340,7 +340,7 @@ export function createToolDefinitions(context: RideContext, options: ToolOptions
       name: "calculateTrip",
       outputSchema: calculateTripOutput,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true },
-      description: `Route through waypoints in order with a motorcycle profile. Returns a routeId identifying this exact routed trip, real road distance, and per leg and in total: estimated riding time and average speed (from each road segment's speed limit and bends, without stops or traffic; the router's own pessimistic time is given as routerUpperBoundTime), main roads, and a Google Maps link. speedLimits gives openRoadPct (share of distance outside built-up areas and off motorways, the figure to maximise), km and percent in zones of 30 km/h or less and of 31-50 km/h (untagged streets in built-up areas are counted as 50 zones), above 50, and untagged open road (assumed at the legal default of its country and region), plus the longest 30 and 50 stretches by road name so you can move waypoints to bypass them. savedRoadbooks compares the route with the rider's saved roadbooks: a verdict plus the percent of this route that runs on roads of each similar saved ride. ratedRoads tells how much of it runs on roads the rider rated 0-1 (avoid) or 4-5 (loved). speedLimits.surface gives the km on cobbles or setts and on unpaved surfaces, with the stretches by road. speedLimits.fastExpressway gives the km and share on roads that are not motorways but are limited to 100 km/h or more (expressways), with the longest stretches: keep it small for a leisure ride. Motorways: the result says whether the rider currently permits them (motorwaysPermitted) and whether this trip was routed with them excluded (motorwaysAvoided). When they are not permitted they are excluded whatever you pass; if usesMotorway is still true, no motorway-free route exists between those waypoints and they must be changed. When they are permitted, pass avoidMotorways false to let the router take them where faster. Use it to check every candidate loop; straight-line guesses are not reliable on winding roads.`,
+      description: `Route through waypoints in order with a motorcycle profile. Returns a routeId identifying this exact routed trip, real road distance, and per leg and in total: estimated riding time and average speed (from each road segment's speed limit and bends, without stops or traffic; the router's own pessimistic time is given as routerUpperBoundTime), main roads, and a Google Maps link. speedLimits gives openRoadPct (share of distance outside built-up areas and off motorways, the figure to maximise), km and percent in zones of 30 km/h or less and of 31-50 km/h (untagged streets in built-up areas are counted as 50 zones), above 50, and untagged open road (assumed at the legal default of its country and region), plus the longest 30 and 50 stretches by road name so you can move waypoints to bypass them. savedRoadbooks compares the route with the rider's saved roadbooks: a verdict plus the percent of this route that runs on roads of each similar saved ride. ratedRoads tells how much of it runs on roads the rider rated 0-1 (avoid) or 4-5 (loved). speedLimits.surface gives the km on cobbles or setts and on unpaved surfaces, with the stretches by road. speedLimits.fastExpressway gives the km and share on roads that are not motorways but are limited to 100 km/h or more (expressways), with the longest stretches: keep it small for a leisure ride. Motorways: the result says whether the rider currently permits them (motorwaysPermitted) and whether this trip was routed with them excluded (motorwaysAvoided). When they are not permitted they are excluded whatever you pass; if usesMotorway is still true, no motorway-free route exists between those waypoints and they must be changed. When they are permitted, pass avoidMotorways false to let the router take them where faster. A waypoint the router can only reach by a dead-end street or a side road makes a useless out-and-back (a church, a cemetery, a village centre off the road): such a waypoint is moved to the junction where the detour starts and the trip is routed again, and adjustedWaypoints lists each with the detour's length; pass exactWaypoints true only when the rider wants that exact place visited. Use it to check every candidate loop; straight-line guesses are not reliable on winding roads.`,
       inputSchema: z.object({
         waypoints,
         roundTrip: z.boolean().optional().describe("Return to the first waypoint at the end, default false"),
@@ -350,6 +350,12 @@ export function createToolDefinitions(context: RideContext, options: ToolOptions
           .describe(
             "Default true. False takes motorways where faster, and only has effect when the rider permits motorways",
           ),
+        exactWaypoints: z
+          .boolean()
+          .optional()
+          .describe(
+            "Default false. True keeps every waypoint exactly where it is, even at the end of a dead-end street: only for a place the rider wants to visit",
+          ),
       }),
       run: trace("calculateTrip", async (input: CalculateTripInput) => {
         const id = nextRouteId(context, scope);
@@ -357,6 +363,7 @@ export function createToolDefinitions(context: RideContext, options: ToolOptions
           waypoints: input.waypoints,
           roundTrip: input.roundTrip ?? false,
           avoidMotorways: !mayUseMotorways(input.avoidMotorways),
+          exactWaypoints: input.exactWaypoints,
         });
         const route = registerRoute(context, trip, id);
         return {

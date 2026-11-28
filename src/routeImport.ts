@@ -143,7 +143,12 @@ export async function importRoute(
   for (;;) {
     passes++;
     const waypoints = picked.map((i) => coords(points[i]!));
-    const trip = await options.route({ waypoints, roundTrip, avoidMotorways: options.avoidMotorways });
+    const trip = await options.route({
+      waypoints,
+      roundTrip,
+      avoidMotorways: options.avoidMotorways,
+      exactWaypoints: true,
+    });
     // Leg j replaces the file from waypoint j to the next one (the start again, for a loop's last leg).
     const ends = roundTrip ? [...picked, points.length - 1] : picked;
     const legs = ends.slice(0, -1).map((from, j) => {

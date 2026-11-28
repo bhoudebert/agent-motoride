@@ -26,10 +26,11 @@
       ]
     },
     "route-analysis": {
-      "code": ["src/geometry.ts", "src/signs.ts", "src/builtUp.ts", "src/tools/along.ts"],
+      "code": ["src/geometry.ts", "src/signs.ts", "src/builtUp.ts", "src/tools/along.ts", "src/spurs.ts"],
       "tests": [
         "test/geometry.test.ts",
         "test/signs.test.ts",
+        "test/spurs.test.ts",
         "test/builtUp.test.ts",
         "test/along.test.ts",
         "test/straights.test.ts",

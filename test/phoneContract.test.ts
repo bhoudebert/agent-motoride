@@ -48,7 +48,8 @@ async function capture(): Promise<Record<string, unknown>> {
     name: "Contract loop",
     parentId: null,
     home: "Lille",
-    rideDate: "2026-12-05",
+    // Within the 14 days a list refreshes a roadbook for, whatever day the test runs.
+    rideDate: new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10),
     departure: "09:00",
     distanceKm: 120,
     ridingMinutes: 150,

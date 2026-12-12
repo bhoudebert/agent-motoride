@@ -75,3 +75,35 @@ export function parseRouteRequest(input: unknown): Parsed {
     },
   };
 }
+
+/** The most positions of a trail asked about (spec multi-user-server, "The road under a rider"). */
+export const MAX_TRACE_POINTS = 12;
+export const MAX_TRACE_BODY = 2048;
+/** What the phone reads of the answer: the limit of a road and the country it is in. */
+const TRACE_ATTRIBUTES = [
+  "edge.speed_limit",
+  "edge.road_class",
+  "edge.density",
+  "edge.names",
+  "node.admin_index",
+  "admin.country_code",
+  "admin.state_code",
+];
+
+/** The request for Valhalla from a trail of positions: only the positions are the phone's. */
+export function parseTraceRequest(input: unknown): Parsed {
+  const list = typeof input === "object" && input !== null ? (input as Record<string, unknown>)["shape"] : undefined;
+  if (!Array.isArray(list) || list.length < 2 || list.length > MAX_TRACE_POINTS)
+    return { ok: false, error: `Two to ${MAX_TRACE_POINTS} positions {lat, lon} are needed.` };
+  const shape = list.map(location);
+  if (shape.some((l) => l === null)) return { ok: false, error: "A position is not valid." };
+  return {
+    ok: true,
+    body: {
+      shape: shape.map((l) => ({ lat: l!.lat, lon: l!.lon })),
+      shape_match: "map_snap",
+      costing: "motorcycle",
+      filters: { action: "include", attributes: TRACE_ATTRIBUTES },
+    },
+  };
+}

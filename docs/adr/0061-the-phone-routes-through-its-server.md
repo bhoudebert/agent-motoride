@@ -28,3 +28,8 @@ A phone with a server no longer depends on the public Valhalla, and the host's m
 roadbook files). The host's Valhalla carries the phone's requests: they are small and rate-limited per rider. The fallback still
 sends a destination to the public server when the rider's own cannot answer, as the phone did before. Entitlements per plan
 (a daily number of routes) and avoiding zones (`exclude_polygons`) are left for later; each is one more field here.
+
+## Added for roaming
+
+`POST /trace` follows the same rule for the road under a phone riding with no roadbook (MotoRide ADR 0055): the phone sends two to
+twelve positions, the server builds the rest of the map-matching request and answers with the edges and countries only.

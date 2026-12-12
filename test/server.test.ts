@@ -638,3 +638,37 @@ test("route: a place Valhalla cannot join is a 422, a Valhalla that is down a 50
     await s.app.close();
   }
 });
+
+test("trace: a rider's token is needed, only the positions are the phone's, and the road comes back", async () => {
+  const s = await setup();
+  const before = globalThis.fetch;
+  let sent: any;
+  globalThis.fetch = (async (input: any, init: any) => {
+    const host = new URL(typeof input === "string" ? input : (input.url ?? String(input))).hostname;
+    if (host === "127.0.0.1") return before(input, init);
+    sent = JSON.parse(init.body);
+    return new Response(JSON.stringify({ edges: [{ speed_limit: 70 }], admins: [{ country_code: "BE" }], shape: "x" }));
+  }) as typeof fetch;
+  try {
+    const post = (token: string | null, body: unknown) =>
+      fetch(`${s.url}/trace`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body),
+      });
+    const shape = [
+      { lat: 50.4, lon: 3 },
+      { lat: 50.401, lon: 3 },
+    ];
+    assert.equal((await post(null, { shape })).status, 401);
+    for (const body of [{}, { shape: [shape[0]] }, { shape: Array(13).fill(shape[0]) }, { shape: [shape[0], {}] }])
+      assert.equal((await post(s.alice.token, body)).status, 400, JSON.stringify(body));
+    const ok = await post(s.alice.token, { shape, costing: "auto" });
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await ok.json(), { edges: [{ speed_limit: 70 }], admins: [{ country_code: "BE" }] });
+    assert.equal(sent.costing, "motorcycle");
+  } finally {
+    globalThis.fetch = before;
+    await s.app.close();
+  }
+});

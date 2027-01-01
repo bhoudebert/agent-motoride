@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gzipSync } from "node:zlib";
+import { RIDE_OUTPUT_SCHEMAS } from "../src/rideOutputSchemas.ts";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
 process.env.RIDE_DATA_DIR = mkdtempSync(join(tmpdir(), "ride-rec-"));
 const { Registry } = await import("../src/tenants.ts");
@@ -51,7 +54,7 @@ async function setup() {
     await app.close();
     registry.close();
   };
-  return { alice, bob, req, close };
+  return { alice, bob, req, close, url };
 }
 
 test("an uploaded ride is kept in the library, listed, read back, and deleted on the server only", async () => {
@@ -266,6 +269,47 @@ test("the list carries what a card shows: state, climb, peak leans (when the hea
     assert.equal(by["bare"]!["name"], "Free ride, 2026-10-31", "no header name: the title");
     for (const key of ["state", "climbM", "peakLeftDeg", "peakRightDeg"])
       assert.ok(!(key in by["bare"]!), `${key} is left out when the header has none`);
+  } finally {
+    await s.close();
+  }
+});
+
+test("the HTTP MCP tools read the same GPX as the phone, only for the authenticated rider", async () => {
+  const s = await setup();
+  const id = "private-free-ride";
+  const xml = gpx(undefined, 3).replaceAll(
+    "</extensions></trkpt>",
+    "<motoride:lean>28.5</motoride:lean></extensions></trkpt>",
+  );
+  const connect = async (token: string) => {
+    const client = new Client({ name: "test", version: "0" });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(s.url + "/mcp"), {
+        requestInit: { headers: { Authorization: `Bearer ${token}` } },
+      }),
+    );
+    return client;
+  };
+  try {
+    assert.equal((await s.req("PUT", `/rides/${id}`, s.alice.token, xml)).status, 201);
+    assert.equal(await (await s.req("GET", `/rides/${id}`, s.alice.token)).text(), xml);
+    const a = await connect(s.alice.token);
+    const b = await connect(s.bob.token);
+    try {
+      const detail = await a.callTool({ name: "getRecordedRide", arguments: { ride: id } });
+      assert.ok(!detail.isError);
+      assert.equal(RIDE_OUTPUT_SCHEMAS.getRecordedRide.parse(detail.structuredContent).summary.peakLeft?.value, 28.5);
+      const exported = await a.callTool({ name: "exportRecordedRideGpx", arguments: { ride: id } });
+      assert.equal(RIDE_OUTPUT_SCHEMAS.exportRecordedRideGpx.parse(exported.structuredContent).gpx, xml);
+      for (const name of ["getRecordedRide", "exportRecordedRideGpx"]) {
+        const denied = await b.callTool({ name, arguments: { ride: id } });
+        assert.equal(denied.isError, true);
+        assert.equal(denied.structuredContent, undefined);
+      }
+    } finally {
+      await a.close();
+      await b.close();
+    }
   } finally {
     await s.close();
   }

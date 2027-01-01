@@ -94,10 +94,14 @@ briefing for roadbook 7 tomorrow at 9
 save it                  (the MotoRide app then lists it as "On your server")
 cobbles, never again, on the way to Ciney
 how was my last recorded ride?
+show the lean and braking peaks of my last recorded ride
+export my last recorded ride as GPX
 ```
 
 For a new ride the assistant follows the planning guide of the server and checks its own answer against the rules in code, as it
 does anywhere. Roadbooks you save are listed by the MotoRide app, which downloads them with their speed limits and cameras.
+
+Uploaded recordings, including free rides, can be analysed and exported without a roadbook. See [Analyse or export an uploaded ride](/phone-and-gps#analyse-or-export-an-uploaded-ride).
 
 ## What it cannot do yet
 

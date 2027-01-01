@@ -261,3 +261,18 @@ With the MotoRide app connected to your server, a recorded ride can be uploaded 
 on the phone does not delete it on the server, nor the other way round. A ride you never uploaded exists only on the phone, so deleting
 it there loses it for good. A ride with no roadbook (you rode without a plan) is kept too. The details for app makers are in
 `docs/roadbook-file.md`, section "Uploading a recorded ride".
+
+### Analyse or export an uploaded ride
+
+Ask your assistant "analyse my last recorded ride" or "show me the samples around the peak left lean". It reads the same original GPX that the phone downloads. You can also name another recording by its id from `listRecordedRides`. A planned roadbook is not needed.
+
+`getRecordedRide` gives the full-track peaks with their sample indices, timestamps and positions, and reports which readings were actually recorded. Request up to 200 original samples at a time with `offset` and `limit` to look at the surroundings of a peak. The phone estimates lean using GPS speed and turning rate, so lean and lateral g are not independent measurements of bike roll; a slide cannot be confirmed from those gauges alone. Missing measurements are null.
+
+Ask "export my last recorded GPX" for the unchanged uploaded recording. `exportRecordedRideGpx` returns the XML itself, not a path on the server. For large files, concatenate the returned GPX chunks exactly, using the returned recording id and next offset until it is null, checking that the SHA-256 hash stays the same. In the server's own terminal:
+
+```bash
+npm run rides -- show-recorded [id]
+npm run --silent rides -- export-recorded [id] > ride.gpx
+```
+
+Omit the id for the latest recording. Only rides uploaded to your own library are available; no changes or uploads are made by these commands.

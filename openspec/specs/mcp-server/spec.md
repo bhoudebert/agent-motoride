@@ -63,6 +63,14 @@ returned. Each tool's behaviour is specified in the capability named next to it.
 
 Every tool SHALL declare an `outputSchema` (a JSON object schema, written once in code with the field meanings described) and SHALL return its result as `structuredContent` matching it, so a client that exposes the tools as typed functions (code mode) can read fields without guessing. The text content block SHALL stay beside it for clients that read only text: the same object as JSON for tools whose result is data, the sentence or document the model reads today for tools whose result is prose (settings, the itinerary check, exports, guides). A tool that is called again with exactly the same input after the repeat limit SHALL return the earlier result with `repeatedCall` and `repeatNote` fields beside the original fields (its own `note`, if any, kept), not wrapped. A failure SHALL stay an error result (thrown, reported with `isError`), never a structured result that does not match its schema. A test SHALL run every tool offline and validate its real result against its own schema.
 
+For `getRecordedRide`, the typed result SHALL keep the original `summary` and recorded sample fields distinct from the versioned `leanReanalysis` object (method, quality counts, disagreement count, directional peaks). Each paged sample SHALL expose nullable `gpsLeanDeg`, `gpsLeanQuality` (`gps-supported`, `low-speed` or `unavailable`) and nullable `recordedLeanDisagrees`; recorded GPS accuracy, gyro-lean candidate and phone algorithm identifier SHALL remain nullable when absent. The text result SHALL carry the same data. The reanalysis SHALL NOT replace the original sensor values or GPX hash (see multi-user-server, "Read the telemetry of a recorded ride").
+
+#### Scenario: Typed GPS lean reanalysis
+
+- **WHEN** a client requests a recorded ride sample page containing an original gyro-derived lean spike on a straight GPS path
+- **THEN** the advertised schema and structured result expose the original angle, the separate GPS-path estimate and quality, and the disagreement flag, with the full-track reanalysis alongside the original summary
+- **AND** unavailable estimates remain null, not zero, and the original GPX remains unchanged
+
 #### Scenario: A client reads a typed result
 
 - **WHEN** a client lists the tools and calls `calculateTrip`

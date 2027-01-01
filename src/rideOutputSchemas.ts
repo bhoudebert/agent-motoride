@@ -342,6 +342,9 @@ const recordedSample = z.object({
   lateralG: z.number().nullable().describe("Phone's derived lateral g, left positive"),
   brakingG: z.number().nullable().describe("Longitudinal g; positive braking, negative acceleration"),
   turnRateRadS: z.number().nullable().describe("Smoothed turning rate, rad/s, left positive"),
+  accuracyM: z.number().nullable().describe("Recorded GPS horizontal accuracy, if available"),
+  gyroLeanDeg: z.number().nullable().describe("Legacy gyro-based lean candidate, if separately recorded"),
+  leanMethod: z.string().nullable().describe("Phone algorithm identifier, null for legacy recordings"),
 });
 const recordedPeak = z
   .object({
@@ -400,7 +403,33 @@ export const getRecordedRideOutput = z.object({
     .int()
     .nullable()
     .describe("Next sample offset, null at the end or when only a summary was requested"),
-  samples: z.array(recordedSample),
+  leanReanalysis: z
+    .object({
+      method: z.literal("gps-course-v1"),
+      gpsSupported: z.number().int(),
+      lowSpeed: z.number().int(),
+      unavailable: z.number().int(),
+      disagreementCount: z
+        .number()
+        .int()
+        .describe("Original lean differs from supported GPS estimate by more than 15 degrees"),
+      peakLeft: z.object({ value: z.number(), index: z.number().int(), time: z.string() }).nullable(),
+      peakRight: z.object({ value: z.number(), index: z.number().int(), time: z.string() }).nullable(),
+    })
+    .describe("Separate centered GPS equilibrium lean estimate, not actual roll. Original readings remain unchanged."),
+  samples: z.array(
+    recordedSample.extend({
+      gpsLeanDeg: z
+        .number()
+        .nullable()
+        .describe("Estimated equilibrium lean from the GPS path, degrees left positive; null if unavailable"),
+      gpsLeanQuality: z.enum(["gps-supported", "low-speed", "unavailable"]),
+      recordedLeanDisagrees: z
+        .boolean()
+        .nullable()
+        .describe("More than 15 degrees difference when both readings are available and GPS-supported; otherwise null"),
+    }),
+  ),
 });
 
 export const exportRecordedRideGpxOutput = z.object({

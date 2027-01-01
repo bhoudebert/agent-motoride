@@ -140,6 +140,7 @@
         "src/serve.ts",
         "src/rideServer.ts",
         "src/recordedTelemetry.ts",
+        "src/leanEstimate.ts",
         "src/oauth.ts",
         "src/admin.ts",
         "src/inviteLink.ts",
@@ -155,7 +156,8 @@
         "test/requestContext.test.ts",
         "test/deploy.test.ts",
         "test/phoneContract.test.ts",
-        "test/recordedTelemetry.test.ts"
+        "test/recordedTelemetry.test.ts",
+        "test/leanEstimate.test.ts"
       ]
     },
     "hosted-provisioning": {

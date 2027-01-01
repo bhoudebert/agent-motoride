@@ -217,3 +217,22 @@ A rider SHALL be able to send a ride recorded on their phone to their server: `P
 
 - **WHEN** a ride with no roadbook in its header is sent
 - **THEN** it is stored with no roadbook link and listed with the others
+
+### Requirement: Read the telemetry of a recorded ride
+
+The MCP tools `getRecordedRide` and `exportRecordedRideGpx` SHALL read the original uploaded GPX from the authenticated rider's own library, whether or not a roadbook exists, without modifying, rerouting or publishing the track. They SHALL accept the exact recording id, a unique partial id or name, or default to the latest recording, and fail clearly for an unknown or ambiguous selector. No start point is required.
+
+`getRecordedRide` SHALL return the ride metadata, time and distance, the recorded sensor coverage and extrema with sample indices and timestamps, including lean (positive left, negative right), lateral g, braking g (positive braking, negative acceleration), GPS speed (m/s) and turn rate (rad/s). Missing readings SHALL remain null rather than zero. Lean and lateral g are the phone's calculated estimates, not direct roll measurements or evidence of a skid. The original points SHALL be available in chronological order through an optional offset and limit (zero by default, at most 200); the summary SHALL cover the whole track.
+
+`exportRecordedRideGpx` SHALL return the original GPX text in bounded chunks (at most 32768 UTF-16 code units, with the next offset or null when complete), without cutting a surrogate pair, with the same recording id and content hash on every chunk so a client can detect replacement of the ride. Concatenating the chunks SHALL preserve the uploaded GPX, including unknown extensions. The tools SHALL return data rather than a path on the server, so remote MCP clients can read it. Both SHALL be read-only and use the same tenant storage as the phone's existing `GET /rides/<id>`. The terminal library commands SHALL provide the same summary and original GPX. These are post-ride library actions, not tools for the API route planner.
+
+#### Scenario: An uploaded free ride with motion data
+
+- **WHEN** a rider asks for the last recorded free ride with lean and braking readings
+- **THEN** `getRecordedRide` provides the full-track summary and can return bounded pages of GPS and sensor samples, with the sign and units of the original readings
+- **AND** `exportRecordedRideGpx` returns the exact original track in contiguous chunks, independent of a roadbook
+
+#### Scenario: Missing readings and private recordings
+
+- **WHEN** an older recorded GPX has no motion readings, or another rider asks for the recording
+- **THEN** missing values and extrema are null, and a recording outside the calling rider's library is not found.

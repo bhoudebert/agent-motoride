@@ -594,7 +594,7 @@ No input.
 
 _read-only · local only_
 
-Analyse an actual ride uploaded from MobileMotoRide, even a free ride without a roadbook. Returns metadata and full-track extrema with the GPS point, timestamp and sensor readings (speed, altitude, estimated lean, lateral g, braking/acceleration and turn rate). The phone estimates lean from speed and turn rate, not direct roll; the data alone cannot prove a skid. Missing readings are null. To inspect the track around a peak, request a bounded page of original samples with offset and limit.
+Analyse an actual ride uploaded from MobileMotoRide, even a free ride without a roadbook. Returns metadata and full-track extrema with the GPS point, timestamp and sensor readings (speed, altitude, estimated lean, lateral g, braking/acceleration and turn rate). Includes a separate GPS-path lean reanalysis with quality, peaks and disagreement flags; the original estimates and GPX stay unchanged. Neither estimate directly measures roll or proves a skid. Missing readings are null. To inspect the track around a peak, request a bounded page of original samples with offset and limit.
 
 - `ride` (string, optional): Recorded ride id, or a unique part of its id or name; default latest
 - `offset` (integer, optional): Zero-based sample offset, default 0

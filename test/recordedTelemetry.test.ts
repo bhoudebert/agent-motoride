@@ -123,3 +123,26 @@ test("terminal summary and GPX export read the same uploaded ride", () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("GPS reanalysis exposes a gyro spike separately while preserving the original GPX", () => {
+  const store = new Store(":memory:");
+  try {
+    const track = Array.from(
+      { length: 9 },
+      (_, i) =>
+        `<trkpt lat="${50 + (i * 20) / 111195}" lon="3"><time>${new Date(Date.UTC(2026, 9, 31, 9, 0, i)).toISOString()}</time><extensions><motoride:speed>20</motoride:speed><motoride:lean>${i === 4 ? -53.9 : 0}</motoride:lean></extensions></trkpt>`,
+    ).join("");
+    const original = `<gpx><trk><trkseg>${track}</trkseg></trk></gpx>`;
+    keepRide(store, "spike", original);
+    const all = recordedRideDetails(store, "spike", 4, 1);
+    assert.equal(all.summary.peakRight?.value, 53.9);
+    assert.equal(all.leanReanalysis.peakRight, null);
+    assert.equal(all.leanReanalysis.disagreementCount, 1);
+    assert.equal(all.samples[0]?.gpsLeanDeg, 0);
+    assert.equal(all.samples[0]?.recordedLeanDisagrees, true);
+    assert.equal(all.samples[0]?.leanDeg, -53.9);
+    assert.equal(recordedGpxChunk(store, "spike").gpx, original);
+  } finally {
+    store.close();
+  }
+});

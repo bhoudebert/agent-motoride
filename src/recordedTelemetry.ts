@@ -1,3 +1,4 @@
+import { estimateLean, LEAN_METHOD } from "./leanEstimate.ts";
 import { createHash } from "node:crypto";
 import { pickRecordedRide } from "./recordedReview.ts";
 import { rideGpx } from "./recordedRides.ts";
@@ -14,6 +15,9 @@ export interface RecordedSample {
   lateralG: number | null;
   brakingG: number | null;
   turnRateRadS: number | null;
+  accuracyM: number | null;
+  gyroLeanDeg: number | null;
+  leanMethod: string | null;
 }
 
 const number = (text: string | undefined): number | null => {
@@ -40,6 +44,9 @@ export function recordedSamples(gpx: string): RecordedSample[] {
       lateralG: tag("motoride:latg"),
       brakingG: tag("motoride:brakeg"),
       turnRateRadS: tag("motoride:turn"),
+      accuracyM: tag("motoride:accuracy"),
+      gyroLeanDeg: tag("motoride:gyroLean"),
+      leanMethod: /<motoride:leanMethod>([^<]+)<\/motoride:leanMethod>/.exec(body)?.[1] ?? null,
     });
   }
   return points.sort((a, b) => a.time.localeCompare(b.time));
@@ -79,6 +86,27 @@ export function recordedRideDetails(store: Store, which?: string, offset = 0, li
   const negate = (v: number) => -v;
   const speed = peak("speedMps", identity);
   const end = Math.min(points.length, offset + limit);
+  const fixes = points.map((p) => ({ ...p, time: Date.parse(p.time) }));
+  const estimates = points.map((p, index) => {
+    const estimate = estimateLean(fixes, index);
+    return {
+      gpsLeanDeg: estimate.degrees,
+      gpsLeanQuality: estimate.quality,
+      recordedLeanDisagrees:
+        p.leanDeg === null || estimate.quality !== "gps-supported" || estimate.degrees === null
+          ? null
+          : Math.abs(p.leanDeg - estimate.degrees) > 15,
+    };
+  });
+  const gpsPeak = (sign: number) => {
+    let best: { value: number; index: number; time: string } | null = null;
+    estimates.forEach((estimate, index) => {
+      if (estimate.gpsLeanQuality !== "gps-supported" || estimate.gpsLeanDeg === null) return;
+      const value = sign * estimate.gpsLeanDeg;
+      if (value > 0 && (!best || value > best.value)) best = { value, index, time: points[index]!.time };
+    });
+    return best;
+  };
   return {
     ride,
     sha256,
@@ -104,9 +132,18 @@ export function recordedRideDetails(store: Store, which?: string, offset = 0, li
       minAltitudeM: peak("altitudeM", negate)?.sample.altitudeM ?? null,
       maxAltitudeM: peak("altitudeM", identity)?.value ?? null,
     },
+    leanReanalysis: {
+      method: LEAN_METHOD,
+      gpsSupported: estimates.filter((e) => e.gpsLeanQuality === "gps-supported").length,
+      lowSpeed: estimates.filter((e) => e.gpsLeanQuality === "low-speed").length,
+      unavailable: estimates.filter((e) => e.gpsLeanQuality === "unavailable").length,
+      disagreementCount: estimates.filter((e) => e.recordedLeanDisagrees === true).length,
+      peakLeft: gpsPeak(1),
+      peakRight: gpsPeak(-1),
+    },
     offset,
     nextOffset: limit > 0 && end < points.length ? end : null,
-    samples: points.slice(offset, end),
+    samples: points.slice(offset, end).map((p, i) => ({ ...p, ...estimates[offset + i]! })),
   };
 }
 

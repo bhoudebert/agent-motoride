@@ -278,3 +278,12 @@ like the terminal app, SHALL remove expired lookups when it starts.
 
 - **WHEN** at the start of the route one forecast model is dry at 9h while another gives 2.9 mm
 - **THEN** the briefing lists the caution "Forecast models disagree at start: ..." with the hour and the range, and the rain risk is judged on the 2.9 mm
+
+### Requirement: Read uploaded rides from the library
+
+The library commands `show-recorded` and `export-recorded` SHALL read an uploaded ride by its recording id, without requiring a roadbook, as specified by the multi-user-server capability.
+
+#### Scenario: A free ride in the library
+
+- **WHEN** the rider exports an uploaded free ride by its id
+- **THEN** its original GPX is returned, even though no roadbook is linked.

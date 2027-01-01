@@ -42,7 +42,7 @@ Session start SHALL print start point, motorway state, slow-zone targets, the fa
 
 ### Requirement: Library command
 
-`npm run rides` SHALL provide help (everything, by moment, from the catalogue), roadbooks and rides, each with `--page N` (`list` only points to these two), plan, delete (roadbook or ride, confirmed), cancel, versions, restore, copy, rate-day, rate-stretch, rated, unrate-stretch, today with a day, tidy, show, export, export-md, qr, share, rate, rate-leg, refresh (with `--stops`), bike, trace, runs, delete, clear-cache.
+`npm run rides` SHALL provide help (everything, by moment, from the catalogue), roadbooks and rides, each with `--page N` (`list` only points to these two), plan, delete (roadbook or ride, confirmed), cancel, versions, restore, copy, rate-day, rate-stretch, rated, unrate-stretch, today with a day, tidy, show, export, export-md, qr, share, rate, rate-leg, refresh (with `--stops`), bike, trace, runs, delete, clear-cache. `show-recorded [id]` SHALL print the uploaded ride summary as JSON; `export-recorded [id]` SHALL write its original GPX to stdout (latest by default, no roadbook required).
 
 #### Scenario: The old list command
 

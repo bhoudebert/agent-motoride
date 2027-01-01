@@ -24,7 +24,7 @@ The server SHALL speak the protocol over stdio with all logging on stderr (or, f
 
 ### Requirement: Tools
 
-The server SHALL expose these 42 tools, the planner's own shared with the API
+The server SHALL expose these 44 tools, the planner's own shared with the API
 runner, and SHALL refuse a `saveRoadbook` whose route id no tool of the session
 returned. Each tool's behaviour is specified in the capability named next to it.
 
@@ -48,7 +48,7 @@ returned. Each tool's behaviour is specified in the capability named next to it.
 - Exports: `exportGpx`, `exportMarkdown` and `showRoadbookMap` (route-exports).
 - Ride day: `rideBriefing` (saved-rides, "Ride-day briefing").
 - Recorded rides (tracks the phone uploaded): `listRecordedRides` and
-  `reviewRecordedRide` (multi-user-server, "Recorded rides uploaded to the
+  `getRecordedRide`, `exportRecordedRideGpx` and `reviewRecordedRide` (multi-user-server, "Recorded rides uploaded to the
   library"; ride-feedback, "Limit proposals from an uploaded ride").
 - Feedback and memory: `addRideNote`, `reviewRide`, `rateStretch`,
   `listRatedRoads` and the destructive `deleteStretchRating` (ride-feedback),
@@ -81,7 +81,7 @@ Every tool SHALL declare an `outputSchema` (a JSON object schema, written once i
 #### Scenario: One name for a roadbook's number
 
 - **WHEN** a result names a roadbook (a saved ride, a copy, a briefing, a similar saved ride, a remembered road, a library listing)
-- **THEN** the field is `roadbookId` in every tool, and `exportGpx` takes the number as `roadbookId`; a tool that takes a roadbook by number or by name calls the input `roadbook`, never `ride` or `rideId` (only `reviewRecordedRide` has a `ride`: a recorded ride); a tool that lists or saves roadbooks says so in its name (`saveRoadbook`, `showRoadbook`, `showRoadbookMap`, `refreshRoadbook`, `keepRoadbookVersion`, `listSavedRoadbooks`), and the similar saved roadbooks of a routed trip, an import or a recalled area are `savedRoadbooks`
+- **THEN** the field is `roadbookId` in every tool, and `exportGpx` takes the number as `roadbookId`; a tool that takes a roadbook by number or by name calls the input `roadbook`, never `ride` or `rideId` (only recorded-ride tools take a `ride`: a recorded ride); a tool that lists or saves roadbooks says so in its name (`saveRoadbook`, `showRoadbook`, `showRoadbookMap`, `refreshRoadbook`, `keepRoadbookVersion`, `listSavedRoadbooks`), and the similar saved roadbooks of a routed trip, an import or a recalled area are `savedRoadbooks`
 
 ### Requirement: Prompts
 

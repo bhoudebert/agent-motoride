@@ -322,7 +322,7 @@ export const listRidesOutput = z.object({
 export const listRecordedRidesOutput = z.object({
   rides: z.array(
     z.object({
-      id: z.string().describe("Recorded ride id, for reviewRecordedRide"),
+      id: z.string().describe("Recorded ride id, for getRecordedRide, exportRecordedRideGpx or reviewRecordedRide"),
       name: z.string(),
       startedAt: z.string().describe("ISO time, UTC"),
       distanceKm: z.number(),
@@ -330,6 +330,91 @@ export const listRecordedRidesOutput = z.object({
       roadbook: z.object({ id: roadbookId, name: z.string() }).nullable().describe("The roadbook it followed"),
     }),
   ),
+});
+
+const recordedSample = z.object({
+  lat: z.number(),
+  lon: z.number(),
+  time: z.string().describe("ISO timestamp, UTC"),
+  speedMps: z.number().nullable().describe("GPS speed in m/s; null if missing"),
+  altitudeM: z.number().nullable(),
+  leanDeg: z.number().nullable().describe("Phone's estimated lean, degrees; positive left, negative right"),
+  lateralG: z.number().nullable().describe("Phone's derived lateral g, left positive"),
+  brakingG: z.number().nullable().describe("Longitudinal g; positive braking, negative acceleration"),
+  turnRateRadS: z.number().nullable().describe("Smoothed turning rate, rad/s, left positive"),
+});
+const recordedPeak = z
+  .object({
+    value: z.number().describe("Magnitude in the corresponding sample field's units"),
+    index: z.number().int().describe("Zero-based index in the chronological track"),
+    sample: recordedSample,
+  })
+  .nullable();
+
+export const getRecordedRideOutput = z.object({
+  ride: z.object({
+    id: z.string(),
+    name: z.string(),
+    startedAt: z.string(),
+    endedAt: z.string(),
+    distanceKm: z.number(),
+    points: z.number().int(),
+    roadbook: z.object({ id: roadbookId, name: z.string() }).nullable(),
+    bytes: z.number().int(),
+    uploadedAt: z.string(),
+    state: z.enum(["completed", "stopped", "recovered"]).optional(),
+    climbM: z.number().optional(),
+    peakLeftDeg: z.number().optional().describe("Peak reported in the phone's GPX header"),
+    peakRightDeg: z.number().optional().describe("Peak reported in the phone's GPX header"),
+  }),
+  sha256: z.string().describe("Hash of the original GPX; changes when the recording is replaced"),
+  durationSeconds: z.number(),
+  sampleCount: z.number().int(),
+  coverage: z
+    .object({
+      speedMps: z.number().int(),
+      altitudeM: z.number().int(),
+      leanDeg: z.number().int(),
+      lateralG: z.number().int(),
+      brakingG: z.number().int(),
+      turnRateRadS: z.number().int(),
+    })
+    .describe("Number of samples containing each reading, across the entire ride"),
+  summary: z
+    .object({
+      maxRecordedSpeedKmh: z.number().nullable(),
+      peakSpeed: recordedPeak,
+      peakLeft: recordedPeak,
+      peakRight: recordedPeak,
+      peakLateral: recordedPeak,
+      peakBraking: recordedPeak,
+      peakAcceleration: recordedPeak,
+      peakTurnRate: recordedPeak,
+      minAltitudeM: z.number().nullable(),
+      maxAltitudeM: z.number().nullable(),
+    })
+    .describe("Full-track extrema, null when no corresponding reading or directional peak exists"),
+  offset: z.number().int(),
+  nextOffset: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Next sample offset, null at the end or when only a summary was requested"),
+  samples: z.array(recordedSample),
+});
+
+export const exportRecordedRideGpxOutput = z.object({
+  rideId: z.string(),
+  sha256: z.string(),
+  filename: z.string(),
+  totalChars: z.number().int().describe("Total GPX length in UTF-16 code units"),
+  offset: z.number().int(),
+  nextOffset: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Pass this offset to the next call with the same ride id; null when complete"),
+  gpx: z.string().describe("Exact original GPX text for this chunk; concatenate chunks in order with no separators"),
 });
 
 export const reviewRecordedRideOutput = z.object({
@@ -386,6 +471,8 @@ export const RIDE_OUTPUT_SCHEMAS = {
   deleteStretchRating: deleteStretchRatingOutput,
   listRoadbooks: listRoadbooksOutput,
   listRecordedRides: listRecordedRidesOutput,
+  getRecordedRide: getRecordedRideOutput,
+  exportRecordedRideGpx: exportRecordedRideGpxOutput,
   reviewRecordedRide: reviewRecordedRideOutput,
   listRides: listRidesOutput,
   planningGuide: planningGuideOutput,

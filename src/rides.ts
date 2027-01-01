@@ -1,6 +1,7 @@
 // Manage the saved-ride library without starting a planning session.
 
 import { applyProposalDecisions, formatRecordedReview, reviewRecordedRide } from "./recordedReview.ts";
+import { readRecordedRide, recordedRideDetails } from "./recordedTelemetry.ts";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
@@ -104,6 +105,8 @@ const USAGE = `Usage: npm run rides -- <command>
   review [id|name] [track.gpx] [--yes]  After the ride: place the notes on the recorded track (or on the plan without one),
                                         show detours and pace, then confirm a rating per road stretch (--yes: accept all proposals)
   recorded                              The rides you recorded with the app and uploaded to this library (the server's), latest first
+  show-recorded [id]                    Recorded ride summary with speed, lean and G forces (JSON; latest by default)
+  export-recorded [id]                  Original uploaded GPX on stdout (latest by default)
   review-recorded [id] [--confirm 1,2] [--reject 3]
                                         Guessed limits an uploaded ride suggests are too high; with --confirm / --reject, keep your answers
   export <id|name> [file.gpx] [--pins N] [--push]  Write the ride as a GPX file (default: exports/ in the project); --pins caps the route points;
@@ -375,6 +378,12 @@ try {
         );
       break;
     }
+    case "show-recorded":
+      console.log(JSON.stringify(recordedRideDetails(store, args[0]), null, 2));
+      break;
+    case "export-recorded":
+      process.stdout.write(readRecordedRide(store, args[0]).gpx);
+      break;
     case "review-recorded": {
       const numbers = (flag: string) =>
         (args[args.indexOf(flag) + 1] ?? "")

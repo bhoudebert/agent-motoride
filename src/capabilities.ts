@@ -162,6 +162,13 @@ export const CAPABILITIES: Capability[] = [
   },
   {
     moment: "After the ride",
+    what: "Inspect an uploaded ride, including a free ride: speed, altitude, estimated lean, G forces, original GPX",
+    say: "analyse my last recorded ride; export the recorded GPX",
+    terminal: ["npm run rides -- show-recorded [id]", "npm run rides -- export-recorded [id]"],
+    tools: ["getRecordedRide", "exportRecordedRideGpx"],
+  },
+  {
+    moment: "After the ride",
     what: "Compare a ride you recorded and uploaded with its roadbook: guessed limits that look too high, for you to confirm or reject",
     say: "list my recorded rides; check my last recorded ride against the limits",
     terminal: ["npm run rides -- recorded", "npm run rides -- review-recorded [id] [--confirm 1,2] [--reject 3]"],

@@ -119,6 +119,9 @@ AFTER THE RIDE
 - Review with your recorded track: notes placed on the road you rode, detours, pace, ratings to confirm
     npm run rides -- review [roadbook] [track.gpx]
     npm run rides -- notes
+- Inspect an uploaded ride, including a free ride: speed, altitude, estimated lean, G forces, original GPX
+    npm run rides -- show-recorded [id]
+    npm run rides -- export-recorded [id]
 - Compare a ride you recorded and uploaded with its roadbook: guessed limits that look too high, for you to confirm or reject
     npm run rides -- recorded
     npm run rides -- review-recorded [id] [--confirm 1,2] [--reject 3]
@@ -184,7 +187,7 @@ UNDER THE HOOD
 
 ## Claude Code and Codex (MCP server)
 
-42 tools, 17 prompts. Each tool shows its MCP hints: a client can let read-only tools run without asking.
+44 tools, 17 prompts. Each tool shows its MCP hints: a client can let read-only tools run without asking.
 
 ### Tools
 
@@ -586,6 +589,26 @@ _read-only · local only_
 The rides the rider recorded with the MotoRide app and uploaded to this server (not planned rides: listRides and listRoadbooks are those), latest first: id, name, date, distance, points, the roadbook it followed. Use it for 'my last ride', 'the ride I recorded', 'the track I uploaded'.
 
 No input.
+
+#### `getRecordedRide`
+
+_read-only · local only_
+
+Analyse an actual ride uploaded from MobileMotoRide, even a free ride without a roadbook. Returns metadata and full-track extrema with the GPS point, timestamp and sensor readings (speed, altitude, estimated lean, lateral g, braking/acceleration and turn rate). The phone estimates lean from speed and turn rate, not direct roll; the data alone cannot prove a skid. Missing readings are null. To inspect the track around a peak, request a bounded page of original samples with offset and limit.
+
+- `ride` (string, optional): Recorded ride id, or a unique part of its id or name; default latest
+- `offset` (integer, optional): Zero-based sample offset, default 0
+- `limit` (integer, optional): Number of original samples to return, default 0 (summary only)
+
+#### `exportRecordedRideGpx`
+
+_read-only · local only_
+
+Read the original uploaded recorded GPX (not a planned route), including all telemetry and unknown extensions, for any recorded ride including free rides. Returns text, not a path on the server. For large rides copy each chunk's gpx text exactly and request nextOffset with the returned rideId as ride until nextOffset is null. Verify sha256 is unchanged across calls; concatenate without separators.
+
+- `ride` (string, optional): Recorded ride id, or a unique part of its id or name; default latest
+- `offset` (integer, optional): UTF-16 code-unit offset, default 0; use previous nextOffset
+- `maxChars` (integer, optional): Maximum chunk length, default 8192 UTF-16 code units
 
 #### `reviewRecordedRide`
 

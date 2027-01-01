@@ -8,6 +8,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { ElicitRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { addRideNote } from "../src/feedback.ts";
+import { keepRide } from "../src/recordedRides.ts";
 import { routeCells } from "../src/geometry.ts";
 import { DEFAULT_PREFERENCES } from "../src/preferences.ts";
 import { copyRoadbook } from "../src/library.ts";
@@ -320,7 +321,7 @@ test("mcp: a roadbook is named as such: tools say roadbook and take `roadbook`, 
       assert.ok(!names.includes(old), `${old} is gone`);
     }
     const withRide = tools.filter((t) => "ride" in (t.inputSchema.properties ?? {})).map((t) => t.name);
-    assert.deepEqual(withRide, ["reviewRecordedRide"]);
+    assert.deepEqual(withRide, ["getRecordedRide", "exportRecordedRideGpx", "reviewRecordedRide"]);
     const prompts = (await client.listPrompts()).prompts;
     for (const p of prompts) {
       assert.ok(!p.arguments?.some((a) => a.name === "ride"), `${p.name} takes roadbook, not ride`);
@@ -362,7 +363,8 @@ test("mcp: every tool answers when called by name through a client", async () =>
     gpx,
     `<gpx><trk><name>Club ride</name><trkseg>${Array.from({ length: 30 }, (_, i) => `<trkpt lat="${50.63 + i * 0.004}" lon="${3.05 - i * 0.012}"/>`).join("")}</trkseg></trk></gpx>`,
   );
-  const client = await connect(library(), false);
+  const db = library();
+  const client = await connect(db, false);
   const called = new Set<string>();
   const call = async (name: string, args: Record<string, unknown>) => {
     called.add(name);
@@ -379,6 +381,15 @@ test("mcp: every tool answers when called by name through a client", async () =>
     await call("listSavedRoadbooks", {});
     assert.match(await call("listRecordedRides", {}), /No recorded ride/);
     assert.match(await call("reviewRecordedRide", {}), /No recorded ride/);
+    const store = new Store(db);
+    keepRide(
+      store,
+      "free",
+      '<gpx><trk><trkseg><trkpt lat="50.4" lon="3"><time>2026-10-31T09:00:00Z</time></trkpt><trkpt lat="50.5" lon="3"><time>2026-10-31T09:00:01Z</time></trkpt></trkseg></trk></gpx>',
+    );
+    store.close();
+    assert.equal(JSON.parse(await call("getRecordedRide", {})).ride.id, "free");
+    assert.equal(JSON.parse(await call("exportRecordedRideGpx", { ride: "free" })).rideId, "free");
     assert.match(await call("recallArea", { location: "Lille", query: "Flandre" }), /"radiusKm":40/);
     await call("getWeather", { location: "Lille", date: "2026-10-10" });
     await call("searchRoads", { location: "Cassel" });

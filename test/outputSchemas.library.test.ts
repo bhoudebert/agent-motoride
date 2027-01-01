@@ -322,3 +322,39 @@ test("outputSchemas: a recorded ride is listed and reviewed against its roadbook
     await client.close();
   }
 });
+
+test("outputSchemas: original free ride telemetry and GPX without a start point or roadbook", async () => {
+  const { db } = library();
+  const store = new Store(db);
+  const gpx = recordedGpx()
+    .replace(/<motoride:ride[^>]*\/>/, '<motoride:ride name="Free ride"/>')
+    .replaceAll(
+      "<motoride:speed>17.4</motoride:speed>",
+      "<motoride:speed>17.4</motoride:speed><motoride:lean>-30.1</motoride:lean>",
+    );
+  keepRide(store, "free-ride", gpx);
+  store.close();
+  const client = await connect(db);
+  try {
+    const result = await call(client, "getRecordedRide", { limit: 2 });
+    assert.equal(result.ride.roadbook, null);
+    assert.equal(result.summary.peakRight.value, 30.1);
+    assert.equal(result.samples[0].leanDeg, -30.1);
+    assert.equal(result.samples.length, 2);
+    assert.equal(result.nextOffset, 2);
+    const exported = await call(client, "exportRecordedRideGpx", { ride: "free-ride" });
+    assert.equal(exported.gpx, gpx);
+    assert.equal(exported.sha256, result.sha256);
+    assert.equal(exported.nextOffset, null);
+    for (const [name, args] of [
+      ["getRecordedRide", { ride: "unknown" }],
+      ["getRecordedRide", { limit: 201 }],
+      ["exportRecordedRideGpx", { maxChars: 32769 }],
+    ] as const) {
+      const invalid = await client.callTool({ name, arguments: args });
+      assert.equal(invalid.isError, true);
+    }
+  } finally {
+    await client.close();
+  }
+});

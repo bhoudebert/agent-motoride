@@ -53,7 +53,7 @@ Done: a registry of riders with a library each, `npm run admin`, and the MCP too
 - **Calibrate the time estimate from recordings**: fit the bend factor and the
   town cap to the rider's own pace instead of guesses. Report "your estimate
   runs 6% slow on 70-roads".
-- **Ride diary**: a Markdown summary per recorded ride, next to the plan.
+- **Recorded ride telemetry and original GPX**: available through MCP and the terminal, also for free rides. Next: a Markdown ride diary per recording.
 
 ## Make the agent smarter over time (memory)
 

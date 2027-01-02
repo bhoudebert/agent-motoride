@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@v32
       # openspec from the flake's locked nixpkgs: the same version as the dev shell.
       - run: nix shell --inputs-from . nixpkgs#openspec -c openspec validate --all --no-interactive
 

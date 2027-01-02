@@ -23,7 +23,7 @@ The system SHALL read a GPX track (`trkpt`) or route (`rtept`) and a KML `LineSt
 
 ### Requirement: Re-route with measured fidelity
 
-The line SHALL be reduced to waypoints and routed with the rider's motorway setting. Each leg SHALL be compared with the stretch of the file it replaces; a leg covering less than 85% of it SHALL get a waypoint in the middle of the stretch and the route SHALL be computed again, up to three passes and the router's limit of 10 locations (a loop's return to the start is one). The result SHALL report its fidelity, the share of the file's line covered by the routed trip, and the waypoints used.
+The line SHALL be reduced to waypoints and routed with the rider's motorway setting, every waypoint kept where it is (`exactWaypoints`: a waypoint is never moved to avoid a spur, the file's road is the one to follow). Each leg SHALL be compared with the stretch of the file it replaces; a leg covering less than 85% of it SHALL get a waypoint in the middle of the stretch and the route SHALL be computed again, up to three passes and the router's limit of 10 locations (a loop's return to the start is one). The result SHALL report its fidelity, the share of the file's line covered by the routed trip, and the waypoints used.
 
 #### Scenario: The router takes a shortcut
 

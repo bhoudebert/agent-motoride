@@ -322,7 +322,23 @@ const tripLeg = z.object({
   mainRoads: z.array(z.string()).describe('Up to 4, like "D 518 (12.3 km)"'),
 });
 
+const detour = z.object({
+  index: z.number().int().describe("Position of the waypoint in the list you gave, 0 is the start"),
+  waypoint: z.string().describe("The waypoint as it was resolved"),
+  spurKm: z.number().describe("How far the route went in along a dead-end street or side road, one way, km"),
+});
+
 const tripFields = {
+  longDetours: z
+    .array(detour)
+    .describe(
+      "Waypoints reached by a detour of more than 3 km (one way), left where they are: keep one only if the rider means to go there, else move it onto the through road",
+    ),
+  adjustedWaypoints: z
+    .array(detour)
+    .describe(
+      "Waypoints the router could only reach by going in and coming back along the same road: each was moved to the junction where that started (empty when none). Name waypoints on the through road to avoid it",
+    ),
   totalDistanceKm: z.number(),
   totalRidingTime: z.string().describe('"3h05"'),
   totalRidingMinutes: z.number(),

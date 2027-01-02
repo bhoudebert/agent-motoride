@@ -17,6 +17,25 @@ slow zones, speed, main roads.
 - **WHEN** the session forbids motorways and the call passes `avoidMotorways: false`
 - **THEN** the route is computed with motorways excluded and `motorwaysPermitted` is false
 
+### Requirement: Waypoints are not reached by a spur
+
+A waypoint is there to shape the loop. When the route reaches an interior waypoint only by going in along a dead-end street or a side road and coming back along the same road (a spur: the leg before it and the leg after it share a road for at least 100 m, the way back starting at the waypoint or after going on up to 1.5 km past it, as to a turning loop), `calculateTrip` SHALL move that waypoint to the junction where the spur starts and route again once, SHALL list it under `adjustedWaypoints` with the length of the spur, and SHALL show the moved waypoint, not the first position, in the legs, the links and the pins sent to a navigation app. A spur longer than 3 km (one way) SHALL NOT be moved: it SHALL be listed under `longDetours`, as it may be a place the rider means to go to. The start and the end of the trip SHALL never be moved. With `exactWaypoints` true, every waypoint SHALL stay where it is and nothing SHALL be moved. A route imported from a file SHALL always keep its waypoints.
+
+#### Scenario: A village centre down a dead-end street
+
+- **WHEN** a waypoint is a village centre at the end of a street 0.4 km off the road, so the route goes in and comes back
+- **THEN** the waypoint is moved to the junction, the trip is routed again without the detour, the result lists the waypoint under `adjustedWaypoints` with `spurKm` near 0.4, and the distance is about 0.8 km shorter
+
+#### Scenario: A branch road with a turning loop at its end
+
+- **WHEN** the waypoint is on a branch road and the route goes on 0.3 km past it to a turning loop, then comes back along the branch
+- **THEN** the waypoint is moved to where the branch leaves the through road
+
+#### Scenario: A place the rider wants to visit
+
+- **WHEN** the call passes `exactWaypoints` true, or the spur is 4.4 km long
+- **THEN** the waypoint is not moved, and a long spur is listed under `longDetours`
+
 ### Requirement: Speed-limit profile
 
 For every road segment the system SHALL take the tagged limit; where none is tagged it SHALL count the segment as a 50 zone inside a built-up area and otherwise as open road at the legal default of its country and region (table in `src/tools/trip.ts`), capped by road class for minor lanes. The result SHALL give km and percent at 30 or less, 31-50, above 50, untagged open road (with the assumed limits), open-road share, and the longest 30 and 50 stretches by road name. The built-up land of an exported roadbook file is a refinement that is asked of the map service with a deadline (spec external-lookups): without it the segment keeps the country default and the profile of the trip itself is unchanged.

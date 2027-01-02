@@ -1,12 +1,15 @@
 import { decodePolyline, encodePolyline, type LatLon, straightRuns } from "../geometry.ts";
 import { valhallaJson, VALHALLA_CLIENT_ID } from "../http.ts";
 import { overviewLink, pinnedMapsLinks } from "../maps.ts";
+import { retraceAtWaypoint } from "../spurs.ts";
 import { bearingDeg, describeCoords, fmtCoords, haversineKm, type Point, resolvePoint } from "./geo.ts";
 
 export interface CalculateTripInput {
   waypoints: string[];
   roundTrip?: boolean;
   avoidMotorways?: boolean;
+  /** Keep every waypoint where it is, even at the end of a dead-end street (a route imported from a file). */
+  exactWaypoints?: boolean;
 }
 
 interface ValhallaResponse {
@@ -454,6 +457,10 @@ export interface TripLeg {
 /** A routed trip: what the model sees (`result`) plus the geometry kept for saving and comparing. */
 export interface TripComputation {
   result: {
+    /** Waypoints that were on a spur (a dead-end street or a side road) and were moved to the junction; empty when none. */
+    adjustedWaypoints: Array<{ index: number; waypoint: string; spurKm: number }>;
+    /** Waypoints reached by a detour longer than 3 km (one way): left where they are, for the planner to judge. */
+    longDetours: Array<{ index: number; waypoint: string; spurKm: number }>;
     totalDistanceKm: number;
     totalRidingTime: string;
     totalRidingMinutes: number;
@@ -489,30 +496,66 @@ export function overviewWhenSplit(points: Array<{ lat: number; lon: number }>, s
   return parts > 1 ? { overviewLink: overviewLink(points, shapes) } : {};
 }
 
+/** Beyond this a detour is probably a place the rider means to go to: it is reported, not moved. */
+const MAX_MOVED_SPUR_KM = 3;
+
+/** The waypoints the route reaches by a spur (in and back along the same road), moved to the junction where the spur starts. */
+function waypointsToMove(points: Point[], legs: Array<{ shape: string }>) {
+  const moved: Array<{ index: number; point: Point; spurKm: number }> = [];
+  const kept: Array<{ index: number; waypoint: string; spurKm: number }> = [];
+  // The first and the last point are the rider's start and end: only the ones between are there to shape the loop.
+  for (let k = 1; k < points.length - 1; k++) {
+    const retrace = retraceAtWaypoint(decodePolyline(legs[k - 1]!.shape), decodePolyline(legs[k]!.shape));
+    if (!retrace) continue;
+    if (retrace.km > MAX_MOVED_SPUR_KM) {
+      kept.push({ index: k, waypoint: points[k]!.label, spurKm: retrace.km });
+      continue;
+    }
+    const { lat, lon } = retrace.junction;
+    moved.push({ index: k, point: { lat, lon, label: points[k]!.label }, spurKm: retrace.km });
+  }
+  return { moved, kept };
+}
+
 export async function computeTrip(input: CalculateTripInput): Promise<TripComputation> {
-  const points = await resolveWaypoints(input.waypoints, input.roundTrip);
+  let points = await resolveWaypoints(input.waypoints, input.roundTrip);
   const avoidMotorways = input.avoidMotorways ?? true;
-  let data: ValhallaResponse;
-  try {
-    data = await valhallaJson<ValhallaResponse>("/route", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-Client-Id": VALHALLA_CLIENT_ID },
-      body: JSON.stringify({
-        locations: points.map((p) => ({ lat: p.lat, lon: p.lon })),
-        costing: "motorcycle",
-        // 0 keeps off motorways wherever another road exists; 1 takes them whenever they are faster.
-        // The router's "highways" are motorways at full weight and expressways (trunk) at half weight.
-        costing_options: { motorcycle: { use_highways: avoidMotorways ? 0 : 1 } },
-        units: "kilometers",
-        directions_type: "none",
-      }),
-    });
-  } catch (error) {
-    // Show how each waypoint was resolved: a wrong geocoding match is the usual cause.
-    const resolved = points.map((p) => `${p.label} (${fmtCoords(p)})`).join(" -> ");
-    throw new Error(`${error instanceof Error ? error.message : error}. Waypoints resolved as: ${resolved}`, {
-      cause: error,
-    });
+  const route = async (through: Point[]): Promise<ValhallaResponse> => {
+    try {
+      return await valhallaJson<ValhallaResponse>("/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Client-Id": VALHALLA_CLIENT_ID },
+        body: JSON.stringify({
+          locations: through.map((p) => ({ lat: p.lat, lon: p.lon })),
+          costing: "motorcycle",
+          // 0 keeps off motorways wherever another road exists; 1 takes them whenever they are faster.
+          // The router's "highways" are motorways at full weight and expressways (trunk) at half weight.
+          costing_options: { motorcycle: { use_highways: avoidMotorways ? 0 : 1 } },
+          units: "kilometers",
+          directions_type: "none",
+        }),
+      });
+    } catch (error) {
+      // Show how each waypoint was resolved: a wrong geocoding match is the usual cause.
+      const resolved = through.map((p) => `${p.label} (${fmtCoords(p)})`).join(" -> ");
+      throw new Error(`${error instanceof Error ? error.message : error}. Waypoints resolved as: ${resolved}`, {
+        cause: error,
+      });
+    }
+  };
+  let data = await route(points);
+  // A waypoint at the end of a dead-end street makes the route go in and come back: move it to the junction, route once more.
+  const adjustedWaypoints: Array<{ index: number; waypoint: string; spurKm: number }> = [];
+  const found = input.exactWaypoints ? { moved: [], kept: [] } : waypointsToMove(points, data.trip.legs);
+  const { moved } = found;
+  let longDetours = found.kept;
+  if (moved.length) {
+    for (const m of moved)
+      adjustedWaypoints.push({ index: m.index, waypoint: points[m.index]!.label, spurKm: m.spurKm });
+    points = points.map((p, i) => moved.find((m) => m.index === i)?.point ?? p);
+    data = await route(points);
+    // The waypoints that were moved are on the road now; the long detours that stay are those of the new route.
+    longDetours = waypointsToMove(points, data.trip.legs).kept;
   }
   const { summary, legs } = data.trip;
   const shapes = legs.map((leg) => leg.shape);
@@ -539,6 +582,8 @@ export async function computeTrip(input: CalculateTripInput): Promise<TripComput
     shapes,
     complete,
     result: {
+      adjustedWaypoints,
+      longDetours,
       totalDistanceKm: round1(summary.length),
       totalRidingTime: fmtDuration(totalSeconds),
       totalRidingMinutes: Math.round(totalSeconds / 60),
